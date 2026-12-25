@@ -6,7 +6,7 @@ use cuda_host::cuda_module;
 
 #[cuda_module]
 mod kernels {
-    use cuda_device::atomic::{AtomicOrdering, DeviceAtomicU32};
+    use cuda_device::{atomic::{AtomicOrdering, DeviceAtomicU32}, gpu_printf};
 
     use super::*;
 
@@ -17,6 +17,9 @@ mod kernels {
             if let Some(c) = counts.get(id as usize) {
                 c.fetch_add(1, AtomicOrdering::Relaxed);
             }
+        }
+        if i < 10 {
+            gpu_printf!("i={}\n", i as i32);
         }
     }
 }
