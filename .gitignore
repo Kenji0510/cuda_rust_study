@@ -19,3 +19,4 @@
 **/*.tileexports.json
 **/*.tilelib
 **/*.tilelib.mlir
+/data/

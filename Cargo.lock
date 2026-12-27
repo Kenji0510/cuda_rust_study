@@ -18,6 +18,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
 
 [[package]]
+name = "autocfg"
+version = "1.5.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "107d767ae7f210ff0fc54d5c3a5b82d419af40bac5d038cc0a8a85c1c9720d0c"
+
+[[package]]
 name = "bindgen"
 version = "0.72.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -71,6 +77,12 @@ dependencies = [
  "quote",
  "syn 3.0.10",
 ]
+
+[[package]]
+name = "byteorder"
+version = "1.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "34fb07aac3b9f547c7af8dc897dfe73c10847b6c71130c364bdd7891d979c816"
 
 [[package]]
 name = "cexpr"
@@ -142,7 +154,7 @@ dependencies = [
  "ptx-parse",
  "serde",
  "sha2",
- "thiserror",
+ "thiserror 2.0.24",
 ]
 
 [[package]]
@@ -206,7 +218,7 @@ dependencies = [
  "oxide-artifacts",
  "ptx-parse",
  "sha2",
- "thiserror",
+ "thiserror 2.0.24",
 ]
 
 [[package]]
@@ -243,6 +255,7 @@ dependencies = [
  "cuda-core",
  "cuda-device",
  "cuda-host",
+ "pcd-rs",
 ]
 
 [[package]]
@@ -365,7 +378,7 @@ dependencies = [
  "cuda-target-spec",
  "cuda-toolkit-discovery",
  "libloading",
- "thiserror",
+ "thiserror 2.0.24",
 ]
 
 [[package]]
@@ -397,13 +410,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "num-traits"
+version = "0.2.19"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "071dfc062690e90b734c0b2273ce72ad0ffa95f0c74596bc250dcfd960262841"
+dependencies = [
+ "autocfg",
+]
+
+[[package]]
 name = "nvjitlink-sys"
 version = "0.5.0"
 source = "git+https://github.com/NVIDIA/cuda-rust.git#42786cc8aaf83bbaa2dafc9eedb1a82eb366f88e"
 dependencies = [
  "cuda-toolkit-discovery",
  "libloading",
- "thiserror",
+ "thiserror 2.0.24",
 ]
 
 [[package]]
@@ -417,6 +439,12 @@ dependencies = [
  "indexmap",
  "memchr",
 ]
+
+[[package]]
+name = "once_cell"
+version = "1.21.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
 name = "oxide-artifacts"
@@ -434,7 +462,36 @@ source = "git+https://github.com/NVIDIA/cuda-rust.git#42786cc8aaf83bbaa2dafc9eed
 dependencies = [
  "serde",
  "serde_json",
- "thiserror",
+ "thiserror 2.0.24",
+]
+
+[[package]]
+name = "pcd-rs"
+version = "0.13.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d4ed911416cc7a2548600b6bd3a9c5b6413a779e37fe564c541d2f586fccf9a5"
+dependencies = [
+ "byteorder",
+ "itertools",
+ "num-traits",
+ "pcd-rs-derive",
+ "regex",
+ "thiserror 1.0.69",
+]
+
+[[package]]
+name = "pcd-rs-derive"
+version = "0.13.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1399f4acc19efd72ddcae2856e9028e956a264ab5cad366d6aadefebb7dfb6a4"
+dependencies = [
+ "itertools",
+ "once_cell",
+ "proc-macro2",
+ "quote",
+ "regex",
+ "syn 2.0.119",
+ "unzip-n",
 ]
 
 [[package]]
@@ -594,11 +651,31 @@ dependencies = [
 
 [[package]]
 name = "thiserror"
+version = "1.0.69"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b6aaf5339b578ea85b50e080feb250a3e8ae8cfcdff9a461c9ec2904bc923f52"
+dependencies = [
+ "thiserror-impl 1.0.69",
+]
+
+[[package]]
+name = "thiserror"
 version = "2.0.24"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c21300cb2a837045128c2d4c73955e9e85128ad08d789c1b41c24ee1b116d8d6"
 dependencies = [
- "thiserror-impl",
+ "thiserror-impl 2.0.24",
+]
+
+[[package]]
+name = "thiserror-impl"
+version = "1.0.69"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4fee6c4efc90059e10f81e6d42c60a18f76588c3d74cb83a0b242a2b6c7504c1"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -623,6 +700,17 @@ name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
+
+[[package]]
+name = "unzip-n"
+version = "0.1.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3b5bb2756c16fb66f80cfbf5fb0e0c09a7001e739f453c9ec241b9c8b1556fda"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
 
 [[package]]
 name = "version_check"
