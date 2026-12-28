@@ -5,11 +5,11 @@ use cuda_device::{
     kernel, launch_bounds, launch_contract, thread,
 };
 use cuda_host::cuda_module;
-use pcd_rs::{DataKind, PcdDeserialize, PcdSerialize, Reader, WriterInit};
+use pcd_rs::{DataKind, PcdDeserialize, PcdMeta, PcdSerialize, Reader, WriterInit};
 use std::time::Instant;
 
-const INPUT: &str = "data/input/voxel-0.025_world_map_rgb_dense.pcd";
-const OUTPUT: &str = "data/output/voxel-0.05_world_map_rgb_dense.pcd";
+const INPUT: &str = "/home/kenji/workspace/rust/cuda_rust_study/data/input/cloud_463.pcd";
+const OUTPUT: &str = "data/output/voxel-0.05_world_map_rgb_dense-02.pcd";
 
 const VOXEL: f32 = 0.05;
 const STEP: f32 = 4096.0;
@@ -139,50 +139,104 @@ mod kernels {
     }
 }
 
-/// PCDの1点。フィールドの名前・型・順番がファイルと違えば読み込み時にエラーになる
+/// `x y z rgb` 形式の1点。名前・型・順番がファイルと違えば読み込み時にエラーになる
 #[derive(PcdDeserialize, PcdSerialize)]
-struct Point {
+struct RgbPoint {
     x: f32,
     y: f32,
     z: f32,
     rgb: f32,
 }
 
-/// PCDを読み、x y z rgbを順に並べた配列を返す
-fn load_pcd(path: &str) -> pcd_rs::Result<Vec<f32>> {
-    let reader = Reader::<Point, _>::open(path)?;
-    let mut pts = Vec::with_capacity(reader.meta().num_points as usize * FIELDS);
-    for p in reader {
-        let p = p?;
-        pts.extend([p.x, p.y, p.z, p.rgb]);
-    }
-    Ok(pts)
+/// `x y z intensity timestamp` 形式の1点
+#[derive(PcdDeserialize, PcdSerialize)]
+struct LidarPoint {
+    x: f32,
+    y: f32,
+    z: f32,
+    intensity: f32,
+    timestamp: f64,
 }
 
-/// x y z rgbを順に並べた配列を、binary形式のPCDで保存する
-fn save_pcd(path: &str, pts: &[f32]) -> pcd_rs::Result<()> {
+#[derive(Clone, Copy)]
+enum Format {
+    Rgb,
+    Lidar,
+}
+
+/// PCDを読み、x y z rgbを順に並べた配列と形式を返す。形式はヘッダーのFIELDSで見分ける。
+/// intensityとtimestampは使わないので、Lidar形式のrgbの位置には0を入れる
+fn load_pcd(path: &str) -> Result<(Vec<f32>, Format), Box<dyn std::error::Error>> {
+    let meta = PcdMeta::from_path(path)?;
+    let names: Vec<&str> = meta.field_defs.iter().map(|f| f.name.as_str()).collect();
+    let mut pts = Vec::with_capacity(meta.num_points as usize * FIELDS);
+    let format = match names[..] {
+        ["x", "y", "z", "rgb"] => {
+            for p in Reader::<RgbPoint, _>::open(path)? {
+                let p = p?;
+                pts.extend([p.x, p.y, p.z, p.rgb]);
+            }
+            Format::Rgb
+        }
+        ["x", "y", "z", "intensity", "timestamp"] => {
+            for p in Reader::<LidarPoint, _>::open(path)? {
+                let p = p?;
+                pts.extend([p.x, p.y, p.z, 0.0]);
+            }
+            Format::Lidar
+        }
+        _ => return Err(format!("未対応のPCD形式: FIELDS {}", names.join(" ")).into()),
+    };
+    Ok((pts, format))
+}
+
+/// 指定した形式で、binaryのPCDを保存する。Lidar形式のintensityとtimestampは0にする
+fn save_pcd(path: &str, pts: &[f32], format: Format) -> pcd_rs::Result<()> {
+    let pts = pts.chunks_exact(FIELDS);
+    match format {
+        Format::Rgb => write_points(
+            path,
+            pts.map(|p| RgbPoint {
+                x: p[0],
+                y: p[1],
+                z: p[2],
+                rgb: p[3],
+            }),
+        ),
+        Format::Lidar => write_points(
+            path,
+            pts.map(|p| LidarPoint {
+                x: p[0],
+                y: p[1],
+                z: p[2],
+                intensity: 0.0,
+                timestamp: 0.0,
+            }),
+        ),
+    }
+}
+
+fn write_points<P: PcdSerialize>(
+    path: &str,
+    points: impl ExactSizeIterator<Item = P>,
+) -> pcd_rs::Result<()> {
     let mut writer = WriterInit {
-        width: (pts.len() / FIELDS) as u64,
+        width: points.len() as u64,
         height: 1,
         viewpoint: Default::default(),
         data_kind: DataKind::Binary,
         schema: None,
         version: None,
     }
-    .create::<Point, _>(path)?;
-    for p in pts.chunks_exact(FIELDS) {
-        writer.push(&Point {
-            x: p[0],
-            y: p[1],
-            z: p[2],
-            rgb: p[3],
-        })?;
+    .create::<P, _>(path)?;
+    for p in points {
+        writer.push(&p)?;
     }
     writer.finish()
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let pts = load_pcd(INPUT)?;
+    let (pts, format) = load_pcd(INPUT)?;
     let n = pts.len() / FIELDS;
     // 表の大きさ：点数の1.25倍以上の2の累乗。必ず空きが残る
     let cap = (n + n / 4 + 1).next_power_of_two();
@@ -227,7 +281,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let total_time = total_start.elapsed();
 
     // 4. 保存
-    save_pcd(OUTPUT, &result)?;
+    save_pcd(OUTPUT, &result, format)?;
     println!("{n}点 → {voxels}点: {OUTPUT}");
 
     let insert_ms = insert_start.elapsed_ms(&insert_end)?;
